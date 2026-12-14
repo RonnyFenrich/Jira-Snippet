@@ -24,7 +24,7 @@ function getIssueDataAndWriteToClipboard(issueId)
 {
   const restCallForIssue = `${window.location.origin}/rest/api/3/issue/`;
 
-  fetch(`${restCallForIssue}${issueId}`)
+  return fetch(`${restCallForIssue}${issueId}`)
   .then((response) => response.json())
   .then((data) => {
     const issueKey = data['key'];
@@ -37,7 +37,7 @@ function getIssueDataAndWriteToClipboard(issueId)
     const issueAssignee = data['fields']['assignee'] ? data['fields']['assignee'].displayName : 'Unassigned';
     const issueUrl = `${window.location.origin}/browse/${issueId}`;
 
-    storageGet('format').then(function (storageData) {
+    return storageGet('format').then(function (storageData) {
       const format = storageData.format || '[{key}] {title}';
       const outputText = format
         .replaceAll('{key}', issueKey)
@@ -50,7 +50,7 @@ function getIssueDataAndWriteToClipboard(issueId)
         .replaceAll('{assignee}', issueAssignee)
         .replaceAll('{url}', issueUrl)
 
-        navigator.clipboard.writeText(outputText);
+        return navigator.clipboard.writeText(outputText);
     });
   });
 }
@@ -59,7 +59,7 @@ function getIssueDataAndWriteToClipboard(issueId)
 function createButtonCopyBranchNameGetIssueDataAndWriteToClipboard(issueId) {
   const restCallForIssue = `${window.location.origin}/rest/api/3/issue/`;
 
-  fetch(`${restCallForIssue}${issueId}`)
+  return fetch(`${restCallForIssue}${issueId}`)
     .then((response) => response.json())
     .then((data) => {
       const issueKey = data['key'];
@@ -95,7 +95,7 @@ function createButtonCopyBranchNameGetIssueDataAndWriteToClipboard(issueId) {
         .replaceAll('{url}', issueUrl)
         .replaceAll('{specialBranchName}', specialBranchName)
 
-        navigator.clipboard.writeText(outputText);
+        return navigator.clipboard.writeText(outputText);
     });
 }
 
@@ -109,7 +109,7 @@ function notify(message)
 // Template is hardcoded: {key}-{CamelCaseJiraTitleWithoutPrefixTagsInBraces}
 // Example: AB-12344-ImprovedTitleOfJiraTicket
 function createButtonCopyBranchName(parent) {
-  const buttonText = '📋 Branch';
+  const buttonText = '📋 Branch Name';
   const button = document.createElement("button");
   button.textContent = buttonText;
   button.id = "createButtonCopyBranchName";
@@ -155,7 +155,7 @@ function createButtonCopyBranchNameShort(parent) {
 }
 
 function createButton(parent) {
-  const buttonText = '📋 Jira Number and Title';
+  const buttonText = '📋 Jira Ticket Number and Title';
   const button = document.createElement("button");
   button.textContent = buttonText;
   button.id = "CopyBtnJiraId";
@@ -172,6 +172,32 @@ function createButton(parent) {
         setTimeout(function () {
           button.textContent = buttonText;
         }, 2000);
+  };
+}
+
+// Copies branch name, then ticket number and title, so both land in the clipboard history.
+function createButtonCopyBranchNameAndTitle(parent) {
+  const buttonText = '📋 Branch name and Jira Title';
+  const button = document.createElement("button");
+  button.textContent = buttonText;
+  button.id = "CopyBtnBranchNameAndTitle";
+  button.className = "CopyBtnForJira";
+  parent.appendChild(button);
+
+  button.onclick = function () {
+    const issueId = getIssueId();
+    if (issueId == null) {
+      button.textContent = 'Error: No Issue id found!';
+      return;
+    }
+    createButtonCopyBranchNameGetIssueDataAndWriteToClipboard(issueId)
+      // Clipboard history apps poll; without a pause they miss the first entry
+      .then(() => new Promise((resolve) => setTimeout(resolve, 750)))
+      .then(() => getIssueDataAndWriteToClipboard(issueId));
+    button.textContent = '✅';
+    setTimeout(function () {
+      button.textContent = buttonText;
+    }, 2000);
   };
 }
 
@@ -210,6 +236,10 @@ var observer = new MutationObserver(function (mutations, me) {
 
     if (!document.getElementById('CopyBtnJiraId')) {
       createButton(parent);
+    }
+
+    if (!document.getElementById('CopyBtnBranchNameAndTitle')) {
+      createButtonCopyBranchNameAndTitle(parent);
     }
     return;
   }
